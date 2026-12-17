@@ -1,0 +1,184 @@
+{
+  "raw": {
+    "rows": 1723817,
+    "class_counts": {
+      "benign": 170865,
+      "bruteforce": 28566,
+      "ddos": 420282,
+      "dos": 632507,
+      "probe": 183293,
+      "web": 288304
+    }
+  },
+  "missing": {
+    "service '-'": 1162112,
+    "history '-'": 4390,
+    "NaN_total": 0
+  },
+  "dedup": {
+    "raw": 1723817,
+    "after_exact": 829892,
+    "ambiguous_removed": 26057,
+    "final": 803835,
+    "per_class": {
+      "benign": 74687,
+      "bruteforce": 21098,
+      "ddos": 153575,
+      "dos": 241374,
+      "probe": 155465,
+      "web": 157636
+    }
+  },
+  "split": {
+    "train": {
+      "benign": 49713,
+      "bruteforce": 14775,
+      "ddos": 107440,
+      "dos": 168900,
+      "probe": 108878,
+      "web": 110505,
+      "total": 560211
+    },
+    "val": {
+      "benign": 9003,
+      "bruteforce": 3127,
+      "ddos": 23073,
+      "dos": 36383,
+      "probe": 23149,
+      "web": 23612,
+      "total": 118347
+    },
+    "test": {
+      "benign": 15971,
+      "bruteforce": 3196,
+      "ddos": 23062,
+      "dos": 36091,
+      "probe": 23438,
+      "web": 23519,
+      "total": 125277
+    }
+  },
+  "class_weights": {
+    "benign": 1.8782,
+    "bruteforce": 6.3194,
+    "ddos": 0.869,
+    "dos": 0.5528,
+    "probe": 0.8576,
+    "web": 0.8449
+  },
+  "train_seconds": 66.1,
+  "best_iteration": 380,
+  "test": {
+    "accuracy": 0.9453,
+    "balanced_accuracy": 0.9434,
+    "macro_f1": 0.908,
+    "weighted_f1": 0.9478,
+    "macro_roc_auc_ovr": 0.9967,
+    "detection_rate": 0.9876,
+    "false_alarm_rate": 0.0823,
+    "binary_f1": 0.9878,
+    "per_class": {
+      "benign": {
+        "precision": 0.9154,
+        "recall": 0.9177,
+        "f1-score": 0.9166,
+        "support": 15971.0
+      },
+      "bruteforce": {
+        "precision": 0.5358,
+        "recall": 0.9377,
+        "f1-score": 0.682,
+        "support": 3196.0
+      },
+      "ddos": {
+        "precision": 0.9448,
+        "recall": 0.8946,
+        "f1-score": 0.919,
+        "support": 23062.0
+      },
+      "dos": {
+        "precision": 0.954,
+        "recall": 0.9364,
+        "f1-score": 0.9451,
+        "support": 36091.0
+      },
+      "probe": {
+        "precision": 0.9988,
+        "recall": 0.9855,
+        "f1-score": 0.9921,
+        "support": 23438.0
+      },
+      "web": {
+        "precision": 0.9982,
+        "recall": 0.9883,
+        "f1-score": 0.9932,
+        "support": 23519.0
+      }
+    }
+  },
+  "top_features": {
+    "history": 0.3855,
+    "duration": 0.1337,
+    "src_bytes_per_pkt": 0.0721,
+    "http_status_error": 0.0692,
+    "bz_duration": 0.0597,
+    "pkts_ratio": 0.033,
+    "dst_port": 0.0276,
+    "service": 0.0272,
+    "conn_state": 0.0246,
+    "bz_dst_bytes_per_pkt": 0.0172,
+    "benign_dev_max": 0.0148,
+    "pkts_per_sec": 0.0119,
+    "bytes_ratio": 0.0112,
+    "dst_ip_bytes": 0.0103,
+    "src_ip_bytes": 0.0103
+  },
+  "test_hostpair_disjoint": {
+    "accuracy": 0.9372,
+    "balanced_accuracy": 0.9094,
+    "macro_f1": 0.8844,
+    "weighted_f1": 0.938,
+    "macro_roc_auc_ovr": 0.9885,
+    "detection_rate": 0.9982,
+    "false_alarm_rate": 0.2807,
+    "binary_f1": 0.9943,
+    "per_class": {
+      "benign": {
+        "precision": 0.9307,
+        "recall": 0.7193,
+        "f1-score": 0.8115,
+        "support": 7243.0
+      },
+      "bruteforce": {
+        "precision": 0.592,
+        "recall": 0.9581,
+        "f1-score": 0.7318,
+        "support": 3148.0
+      },
+      "ddos": {
+        "precision": 0.8213,
+        "recall": 0.9121,
+        "f1-score": 0.8643,
+        "support": 38103.0
+      },
+      "dos": {
+        "precision": 0.9459,
+        "recall": 0.8722,
+        "f1-score": 0.9076,
+        "support": 62716.0
+      },
+      "probe": {
+        "precision": 0.9889,
+        "recall": 0.9964,
+        "f1-score": 0.9926,
+        "support": 49744.0
+      },
+      "web": {
+        "precision": 0.9985,
+        "recall": 0.9984,
+        "f1-score": 0.9984,
+        "support": 58935.0
+      }
+    }
+  }
+}

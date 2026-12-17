@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy agent report</title>
+<meta name="claude:search" content="A technical report on a toy LLM investigation agent for network intrusion cases: what it does, how one investigation runs through a four-step graph, what the harness controls, and what is still missing. Includes a flow diagram, a real run with token counts, the validator checks and the commands to run it. An architecture write-up or design doc.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e6eef7);--sky:light-dark(#4fb3e8,#12385a);--skyink:light-dark(#10223a,#e6eef7);--soft:light-dark(#eef7fd,#13243a);--line:light-dark(#cfe3f1,#26405e);--acc:#ff7a1a;--mut:light-dark(#4a5d75,#a9bad0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:Outfit,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,52px);line-height:1.05}
+h2{font-size:clamp(24px,3vw,32px);margin-top:.2em}
+h3{font-size:19px;margin-top:1.2em}
+p,li{max-width:70ch}
+.top{background:var(--sky);color:var(--skyink)}
+.lead{font-size:18px;max-width:62ch;margin:0 0 20px}
+.figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin:8px 0 24px}
+.figs div{display:flex;flex-direction:column}
+.figs b{font:600 clamp(26px,3vw,36px)/1.1 Outfit,sans-serif}
+.figs span{font-size:14px}
+.figs .warn b{color:light-dark(#b34700,var(--acc))}
+figure{margin:0;background:var(--bg);color:var(--ink);border-radius:14px;padding:clamp(12px,2vw,24px)}
+figure svg{width:100%;height:auto;display:block}
+figcaption{font-size:14px;color:var(--mut);margin-top:10px}
+nav.scroll{display:flex;gap:6px 18px;white-space:nowrap;padding-block:14px;border-bottom:1px solid var(--line)}
+nav a{color:var(--ink);font-weight:600;font-size:15px;padding:10px 0}
+section{border-bottom:1px solid var(--line)}
+.alt{background:var(--soft)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px 48px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0;font-size:14px;line-height:1.5}
+.alt pre{background:var(--bg)}
+.steps{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.steps li{display:grid;grid-template-columns:2.2em minmax(0,1fr);gap:10px;max-width:none}
+.steps li>b{display:grid;place-items:center;width:2em;height:2em;border-radius:50%;background:var(--sky);color:var(--skyink);font-family:Outfit,sans-serif}
+.bars{display:grid;gap:10px;margin:16px 0}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.bar i{display:block;height:26px;border-radius:5px;background:var(--sky);position:relative}
+.bar i span{position:absolute;left:8px;top:3px;font-style:normal;color:var(--skyink);font-weight:600;white-space:nowrap}
+.bar.out i{background:var(--acc)}
+.bar.out i span{color:#10223a}
+.tag{display:inline-block;font-size:13px;font-weight:600;padding:1px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line);white-space:nowrap}
+.ok{color:light-dark(#1d6b3a,#7fd69a)}
+.no{color:light-dark(#b34700,var(--acc))}
+.code{position:relative}
+.code button{position:absolute;top:8px;right:8px;font:600 14px Inter,sans-serif;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.code button:focus-visible,nav a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.note{font-size:14px;color:var(--mut)}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:20px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top">
+<div class="in">
+<h1>The toy agent works end to end, with one tool out of the three the brief requires</h1>
+<p class="lead">It investigates one network flow, cites only evidence IDs that our code created, and passes its own validator. What's missing: two more tools connected, a local model, a token budget and a readable incident report.</p>
+<div class="figs">
+<div><b>1 of 3</b><span>tools connected</span></div>
+<div><b>3</b><span>LLM calls per case</span></div>
+<div><b>2,970</b><span>tokens in (793 out)</span></div>
+<div><b>6.1 s</b><span>per investigation</span></div>
+<div><b>valid</b><span>validator result, case C005</span></div>
+</div>
+<figure>
+<svg viewBox="0 0 760 290" role="img" aria-label="Investigation graph: start, then the agent step asks the LLM; if it requests a tool, the tools step runs it and loops back while budget is left; otherwise finalize asks the LLM for a structured assessment, then validate checks it and the run ends.">
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker></defs>
+<g font-family="Inter,sans-serif" font-size="13" fill="currentColor">
+<circle cx="40" cy="80" r="16" fill="none" stroke="currentColor" stroke-width="2"/><text x="40" y="118" text-anchor="middle">start</text>
+<line x1="56" y1="80" x2="108" y2="80" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+<rect x="110" y="52" width="150" height="56" rx="10" fill="#4fb3e8"/><text x="185" y="76" text-anchor="middle" font-weight="600" fill="#10223a" font-size="15">agent</text><text x="185" y="96" text-anchor="middle" fill="#10223a">calls the LLM</text>
+<rect x="480" y="52" width="150" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="555" y="76" text-anchor="middle" font-weight="600" font-size="15">tools</text><text x="555" y="96" text-anchor="middle">our code runs it</text>
+<line x1="262" y1="66" x2="478" y2="66" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/><text x="370" y="56" text-anchor="middle">LLM asked for a tool</text>
+<line x1="478" y1="96" x2="262" y2="96" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/><text x="370" y="118" text-anchor="middle">result + evidence ID, budget left</text>
+<rect x="295" y="190" width="150" height="56" rx="10" fill="#4fb3e8"/><text x="370" y="214" text-anchor="middle" font-weight="600" fill="#10223a" font-size="15">finalize</text><text x="370" y="234" text-anchor="middle" fill="#10223a">LLM fills the schema</text>
+<rect x="510" y="190" width="150" height="56" rx="10" fill="none" stroke="currentColor" stroke-width="2"/><text x="585" y="214" text-anchor="middle" font-weight="600" font-size="15">validate</text><text x="585" y="234" text-anchor="middle">our code checks it</text>
+<polyline points="185,108 185,218 293,218" fill="none" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/><text x="192" y="170">no tool requested</text>
+<polyline points="590,108 590,150 400,150 400,188" fill="none" stroke="#ff7a1a" stroke-width="2.5" marker-end="url(#ar)"/><text x="600" y="140" fill="currentColor">budget used up</text>
+<line x1="445" y1="218" x2="508" y2="218" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+<line x1="660" y1="218" x2="702" y2="218" stroke="currentColor" stroke-width="2" marker-end="url(#ar)"/>
+<circle cx="720" cy="218" r="16" fill="currentColor"/><text x="720" y="258" text-anchor="middle">end</text>
+</g>
+</svg>
+<figcaption>One investigation as a LangGraph graph. Blue steps call the LLM; outlined steps are plain Python that the LLM can't influence. The orange path is the safety stop when the tool-call or time budget runs out.</figcaption>
+</figure>
+</div>
+</header>
+
+<div class="band" style="padding-block:0">
+<nav class="scroll in" aria-label="Sections">
+<a href="#idea">The idea</a><a href="#run">A real run</a><a href="#harness">The harness</a><a href="#answer">The answer</a><a href="#checks">The validator</a><a href="#use">How to run</a><a href="#gaps">Gaps and next steps</a>
+</nav>
+</div>
+
+<section class="band" id="idea">
+<div class="in">
+<h2>The LLM decides and writes; our code owns everything that must be trusted</h2>
+<p>The agent receives an opaque case ID such as <code>C005</code>, one network flow from the NetsLab-5GORAN-IDD test split. It must answer <b>benign</b>, <b>attack</b> or <b>insufficient_evidence</b>. It never sees labels, IPs or ports. Everything is in one file, <code>src/agent/toy.py</code>, with settings in <code>configs/toy.yaml</code> and the instructions in <code>prompts/toy_system.md</code>.</p>
+<div class="two">
+<div>
+<h3>The LLM controls</h3>
+<ul>
+<li>which tool to call, and with which arguments</li>
+<li>when to stop collecting evidence</li>
+<li>the wording of the final assessment</li>
+</ul>
+</div>
+<div>
+<h3>The harness (our code) controls</h3>
+<ul>
+<li>evidence IDs, so the LLM can't invent them</li>
+<li>budgets: at most 4 tool calls and 120 s</li>
+<li>retries, caching and error handling</li>
+<li>whether the investigation is complete</li>
+<li>the trace files and the validation</li>
+</ul>
+</div>
+</div>
+<h3>Tools are plain Python functions</h3>
+<p>A tool such as <code>run_detector(case_id)</code> in <code>src/tools/detect.py</code> runs the trained LightGBM detector and returns a dictionary. The LLM never sees the code: LangChain turns the function name, type hints and docstring into a JSON description, and the LLM can only <em>ask</em> for a call. Our code runs it.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tool</th><th>Returns</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><code>run_detector</code></td><td>predicted class, score, margin between the top two classes, all class probabilities, model ID</td><td><span class="ok">connected</span></td></tr>
+<tr><td><code>inspect_traffic</code></td><td>the flow's raw fields compared with benign training data (median, p5–p95, robust z)</td><td><span class="no">written, not connected; needs a docstring</span></td></tr>
+<tr><td><code>explain_prediction</code></td><td>SHAP contributions per feature, log-odds scale, for one class</td><td><span class="no">written, not connected; needs a docstring</span></td></tr>
+<tr><td><code>retrieve_knowledge</code></td><td>security passages with IDs and sources</td><td><span class="no">not started</span></td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="run">
+<div class="in">
+<h2>A real run: case C005 took three LLM calls and one tool call</h2>
+<p class="note">Run on 15 Dec 2026 with <code>deepseek-chat</code>, temperature 0. Folder: <code>runs/toy/C005-20261215-171808-2f42/</code>.</p>
+<ol class="steps">
+<li><b>1</b><div><b>agent → LLM.</b> Sent the system prompt and "Investigate case C005." The LLM replied "I'll run the detector" plus a tool request: <code>run_detector({"case_id": "C005"})</code>. Nothing ran yet.</div></li>
+<li><b>2</b><div><b>tools → our code.</b> Ran the detector (about 0.5 s): <b>bruteforce</b>, score 1.0, margin 1.0. Stored it as <code>EV-C005-20261215-171808-2f42-run_detector-1</code> and sent <code>{evidence_id, result}</code> back, tagged with the request's ID.</div></li>
+<li><b>3</b><div><b>agent → LLM again.</b> Applied the policy (1.0 ≥ 0.8 and 1.0 ≥ 0.3, so attack) and wrote a text answer with no tool request, so the graph moved to finalize.</div></li>
+<li><b>4</b><div><b>finalize → LLM.</b> Our code added "Write the final assessment now… Evidence IDs you may cite: EV-…-run_detector-1" and forced JSON in the <code>Assessment</code> shape. Result: attack, bruteforce, severity high, confidence medium, 2 findings.</div></li>
+<li><b>5</b><div><b>validate → our code.</b> Both citations resolve, the policy holds, the required tool ran: <span class="ok"><b>valid</b></span>.</div></li>
+</ol>
+<h3>The conversation is resent in full on every call, so input tokens grow</h3>
+<p>An LLM has no memory. Each call carries the system prompt and every earlier message. The system prompt alone is resent three times, and steps 3 and 4 write the same answer twice: once as text, once as JSON.</p>
+<div class="bars" aria-label="Tokens per LLM call">
+<div class="bar"><span>llm-01 agent, in</span><i style="width:46%"><span>659</span></i></div>
+<div class="bar"><span>llm-02 agent, in</span><i style="width:61%"><span>878</span></i></div>
+<div class="bar"><span>llm-03 finalize, in</span><i style="width:100%"><span>1,433</span></i></div>
+<div class="bar out"><span>output, all 3</span><i style="width:55%"><span>793</span></i></div>
+</div>
+<p>This makes the repeated prompt and the duplicate write-up an obvious efficiency lever for Part 4 of the brief. The same case run on 14 Dec reported confidence <em>low</em> instead of <em>medium</em>, even at temperature 0, so hosted-LLM answers vary between runs; the evaluation should repeat runs and report the spread.</p>
+</div>
+</section>
+
+<section class="band" id="harness">
+<div class="in">
+<h2>The harness turns every tool request into one of five outcomes</h2>
+<p><code>Investigation.call_tool</code> handles each request in this order. Whatever it returns is what the LLM sees next, so errors never crash the run; they become information for the LLM.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Situation</th><th>Trace status</th><th>The LLM gets</th><th>Retried?</th></tr></thead>
+<tbody>
+<tr><td>Unknown tool name</td><td><code>invalid_tool</code></td><td>error and the list of real tools</td><td>no</td></tr>
+<tr><td>Same tool and arguments as before</td><td><code>ok</code>, <code>cached</code>, <code>cached_from</code></td><td>the original evidence ID and result</td><td>not run again</td></tr>
+<tr><td>Bad input: unknown case, wrong argument name</td><td><code>invalid_input</code></td><td>the error message, so it can correct itself</td><td>no</td></tr>
+<tr><td>The tool itself crashes</td><td><code>error</code></td><td>"failed twice; continue without it"</td><td>once</td></tr>
+<tr><td>Success</td><td><code>ok</code></td><td>a new evidence ID and the result</td><td>—</td></tr>
+</tbody></table></div>
+<div class="two">
+<div>
+<h3>Evidence IDs</h3>
+<p>Built from the run ID, the tool name and a per-tool counter: <code>EV-&lt;run-id&gt;-&lt;tool&gt;-&lt;n&gt;</code>. Only successful calls get one, so the LLM has nothing fake to cite.</p>
+</div>
+<div>
+<h3>Budgets</h3>
+<p>Every call counts toward the limit of 4, including cached and failed ones, so a confused LLM can't loop. When time (120 s) or calls run out, the graph jumps to finalize and the run is marked <code>incomplete</code>. The time limit is checked only after the tools step, and there is no token limit yet.</p>
+</div>
+</div>
+<h3>Files written per run, in <code>runs/toy/&lt;run-id&gt;/</code></h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>File</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td><code>trace.jsonl</code></td><td>one line per event: start, each LLM call with tokens, each tool call with call ID, arguments, status, duration, evidence ID, result and cache origin, budget stops, validation</td></tr>
+<tr><td><code>llm_calls.jsonl</code></td><td>the exact prompt and raw reply of every LLM call, with the tool definitions and token usage</td></tr>
+<tr><td><code>assessment.json</code></td><td>the final structured answer plus the <code>incomplete</code> flag that our code sets</td></tr>
+<tr><td><code>validation.json</code></td><td>valid or not, the list of issues, citation counts, calls, tokens and time</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+<section class="band alt" id="answer">
+<div class="in">
+<h2>The final answer must fit a fixed schema, and the policy limits what it may say</h2>
+<div class="two">
+<div>
+<h3>The <code>Assessment</code> fields</h3>
+<p>A Pydantic model. Its JSON schema is sent to the LLM, and the reply is checked against it; a missing field or a decision outside the three allowed values fails.</p>
+<ul>
+<li><code>case_id</code>, <code>decision</code>, <code>suspected_class</code>, <code>severity</code></li>
+<li><code>key_findings</code>: each a <code>claim</code> with its <code>evidence_ids</code></li>
+<li><code>alternatives</code>, <code>limitations</code>, <code>recommended_response</code></li>
+<li><code>confidence</code>: the agent's own, separate from the detector score</li>
+<li>added by our code: <code>incomplete</code>, <code>incomplete_reasons</code></li>
+</ul>
+</div>
+<div>
+<h3>Decision policy</h3>
+<p>Thresholds live in <code>configs/toy.yaml</code> and are filled into the prompt, so the prompt and the validator always agree.</p>
+<ul>
+<li><b>attack</b> only if the detector predicts an attack class with score ≥ 0.80 and margin ≥ 0.30; the suspected class must equal the detector's class</li>
+<li><b>benign</b> only under the same conditions for the benign class</li>
+<li>otherwise <b>insufficient_evidence</b> and human review</li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" id="checks">
+<div class="in">
+<h2>The validator checks structure, not yet whether the claims are true</h2>
+<div class="two">
+<div>
+<h3>Checked now</h3>
+<ul>
+<li class="ok">required tools succeeded at least once</li>
+<li class="ok">the case ID matches the investigation</li>
+<li class="ok">every cited evidence ID exists</li>
+<li class="ok">every finding cites at least one ID</li>
+<li class="ok">the decision follows the policy</li>
+</ul>
+</div>
+<div>
+<h3>Not checked yet</h3>
+<ul>
+<li class="no">numbers in claims match the cited evidence</li>
+<li class="no">"attack" also needs traffic and SHAP evidence to agree (project rule 6)</li>
+<li class="no">knowledge passages are cited with their source</li>
+</ul>
+</div>
+</div>
+<p><b>Tests:</b> <code>tests/test_toy_agent.py</code> runs the graph with a scripted fake LLM, so no API calls. All 3 pass: a normal run with a cached call and an invalid case ID; the validator catching an invented ID and a wrong class; the budget stopping an LLM that never stops asking.</p>
+</div>
+</section>
+
+<section class="band alt" id="use">
+<div class="in">
+<h2>Running it takes one command from the project root</h2>
+<div class="code"><button type="button" data-copy="c1">Copy</button><pre id="c1">python -m src.agent.toy --list                          # case IDs C001–C012
+python -m src.agent.toy --case C005                     # one investigation
+python -m src.agent.toy --case C005 --show-llm          # ...and print every prompt and reply
+python -m src.agent.toy --show runs/toy/&lt;run-id&gt;      # replay an earlier run, no LLM call
+python -m tests.test_toy_agent                          # wiring tests, fake LLM</pre></div>
+<p class="note">Needs <code>DEEPSEEK_API_KEY</code> in <code>.env</code>, the case files in <code>artifacts/</code> (rebuild with <code>python -m src.prep.make_cases</code>) and the model file <code>ids_lgbm_bundle.joblib</code>. Budgets, thresholds and the LLM are set in <code>configs/toy.yaml</code>; no code change needed.</p>
+</div>
+</section>
+
+<section class="band" id="gaps">
+<div class="in">
+<h2>Four changes stand between the toy and the brief's minimum</h2>
+<ol class="steps">
+<li><b>1</b><div><b>Connect <code>inspect_traffic</code> and <code>explain_prediction</code>.</b> Add docstrings (LangChain refuses functions without one), register them in <code>AVAILABLE_TOOLS</code>, list them in the config's <code>tools</code> and <code>required_tools</code>, and describe them in the prompt. This meets the 3-tool minimum.</div></li>
+<li><b>2</b><div><b>Switch to a local open model.</b> Set <code>provider: ollama</code> in the config. The brief forbids a paid hosted API as the agent unless hardware prevents local use, and all evaluation must be on the final model.</div></li>
+<li><b>3</b><div><b>Add a token budget.</b> Tokens are already counted per run; the check belongs next to the time and call limits.</div></li>
+<li><b>4</b><div><b>Write a readable <code>report.md</code> per run.</b> The brief requires an incident report alongside the JSON.</div></li>
+</ol>
+<p>After that: the knowledge tool with passage citations, the numeric claim check, a demonstrated case where weak evidence leads to an extra call or <em>insufficient_evidence</em>, and the evaluation on 20+ cases with a baseline versus efficient comparison.</p>
+</div>
+</section>
+
+<script>
+{
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const t = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>

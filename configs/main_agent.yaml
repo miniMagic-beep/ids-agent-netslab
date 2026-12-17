@@ -1,0 +1,22 @@
+# Main agent: detector (run first by the system) + traffic inspector. Run: python -m src.agent.main_agent --case C002 --config configs/main_agent.yaml
+llm:
+  provider: deepseek              # deepseek (dev only, hosted API) | ollama (local; required for the submission)
+  model: deepseek-chat
+  base_url: https://api.deepseek.com
+  api_key_env: DEEPSEEK_API_KEY   # the key is read from this environment variable, never stored in files
+  temperature: 0
+  # local alternative, later:
+  # provider: ollama
+  # model: qwen3:4b
+
+tools: [run_detector,inspect_traffic]
+required_tools: [run_detector]
+
+# budget (max tool calls / max seconds): removed for now, add back later if needed
+
+policy:                           # "attack" is only allowed when the detector is confident
+  attack_min_score: 0.80
+  attack_min_margin: 0.30
+
+prompt: prompts/main_agent_system.md
+runs_dir: runs/main_agent
