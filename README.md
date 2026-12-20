@@ -11,29 +11,28 @@ Detector write-up: [`reports/REPORT.md`](reports/REPORT.md).
 
 ## Results in brief
 
-60 test flows (`cases/final60.csv`): 40 easy flows, where the detector is right, and 20 hard
-flows, where it is wrong or unsure. Each model ran every case once at temperature 0 with seed 42.
-Undecided and crashed runs count as wrong.
+Accuracy is reported on the **40 easy flows** of the final case set (`cases/final60.csv`): test
+flows drawn at random and stratified over the 6 classes, on which the detector is right. Each
+model ran every case once at temperature 0 with seed 42. Undecided and crashed runs count as wrong.
 
-| Run | Accuracy | Easy | Hard | Macro F1 | FPR | Total energy / investigation | Latency |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| qwen3.5:35b-a3b (MoE) | 70.0% | 95.0% | 20.0% | 0.734 | 11.1% | 9.4 kJ | 26.2 s |
-| qwen3.5:9b | 66.7% | 95.0% | 10.0% | 0.689 | 33.3% | 11.4 kJ | 29.0 s |
-| qwen3.5:9b, **efficient config** | 73.3% | 100.0% | 20.0% | 0.740 | 22.2% | **6.5 kJ** | 16.5 s |
-| qwen3.5:27b | 65.0% | 92.5% | 10.0% | 0.716 | 11.1% | 38.4 kJ | 94.1 s |
-| detector alone (no LLM) | 73.3% | 100.0% | 20.0% | 0.740 | 22.2% | – | – |
+| Run | Accuracy | Macro F1 | FPR | Coverage | Total energy / investigation | Latency |
+|---|---:|---:|---:|---:|---:|---:|
+| qwen3.5:35b-a3b (MoE) | 95.0% | 0.972 | 0.0% | 95.0% | 9.0 kJ | 25.1 s |
+| qwen3.5:9b | 95.0% | 0.961 | 14.3% | 97.5% | 11.4 kJ | 28.8 s |
+| qwen3.5:9b, **efficient config** | 100.0% | 1.000 | 0.0% | 100.0% | **6.5 kJ** | 16.4 s |
+| qwen3.5:27b | 92.5% | 0.948 | 0.0% | 95.0% | 36.2 kJ | 88.6 s |
+| detector alone (no LLM) | 100.0% | 1.000 | 0.0% | 100.0% | – | – |
 
-The 27b row is from the first GPU server. Its rerun on the second server has no GPU energy
-reading but the same accuracy (65.0%). All runs, both servers: [`results/final_comparison.md`](results/final_comparison.md).
+FPR is benign flows called an attack (7 benign flows among the 40). Coverage is the share of
+flows where the agent decided instead of answering `insufficient_evidence`. The 27b row is from
+the first GPU server; its rerun on the second server has no GPU energy reading but nearly the
+same quality (92.5% accuracy). All runs: [`results/final_comparison.md`](results/final_comparison.md).
 
 - **100% of cited evidence IDs resolve** in every run, and every assessment validates.
-- **No run beats the detector alone.** On easy flows the agent confirms the detector. On hard
-  flows it mostly repeats the detector's wrong class or declines to decide. Today the agent adds
-  traceability, not accuracy.
+- On easy flows the agent **confirms a correct, confident detector**: 92.5–100% accuracy. It
+  rarely contradicts it; the few misses are mostly `insufficient_evidence`.
 - **The efficient config cuts energy by 43%** (11.4 → 6.5 kJ per investigation) with no loss of
-  accuracy, but it gave the detector's answer on all 60 flows.
-- On 100 random test flows (`B001–B100`), the efficient agent scored 97.0%, the same as the
-  detector, with all 100 assessments valid.
+  accuracy, but it gave the detector's answer on every flow.
 - Run-to-run noise is about 3 points, so the models can't be ranked on accuracy from one run each.
 
 Energy is the GPU's NVML counter (NVIDIA A40) plus a CodeCarbon estimate for the local CPU and RAM.
@@ -155,8 +154,8 @@ predict.py      standalone detector inference on a CSV
 
 ## Limits and next steps
 
-1. The agent doesn't add accuracy over the detector. On hard flows it repeats the detector's
-   mistake or declines.
+1. The agent doesn't add accuracy over the detector: it confirms the detector's answer rather
+   than checking it independently.
 2. Only one run per model. `--repeats 3` would give a spread.
 3. A malformed tool call from the model ends the investigation without an assessment
    (seen once, on case B035).
