@@ -1,6 +1,6 @@
 """Draw the agent's LangGraph as a PNG, from the compiled graph itself (no LLM or API call).
 
-Usage: python -m src.agent.draw_graph [--config configs/main_agent.yaml] [--out docs/agent_graph.png]
+Usage: python -m src.agent.draw_graph [--config configs/final_9b.yaml] [--out docs/agent_graph.png]
 """
 import argparse
 import tempfile
@@ -17,7 +17,7 @@ POS = {'__start__': (0, 6.3), 'detector': (0, 5.3), 'budget_warning': (2.6, 4.4)
        'tools': (2.6, 3), 'finalize': (0, 1.4), 'validate': (0, 0.4), 'report': (0, -0.6),
        '__end__': (0, -1.5)}
 NOTE = {
-    'detector': 'run_detector\n(system call, no LLM)',
+    'detector': 'flow summary + run_detector\n(our code, no LLM)',
     'budget_warning': 'adds "about to end" /\n"last turn" message',
     'agent': 'LLM call\n(tools attached)',
     'tools': 'run tools · evidence IDs\nretry · cache',
@@ -55,7 +55,7 @@ class _NoLLM:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--config', default='configs/main_agent.yaml')
+    ap.add_argument('--config', default='configs/final_9b.yaml')
     ap.add_argument('--out', default='docs/agent_graph.png')
     a = ap.parse_args()
     cfg = yaml.safe_load(open(a.config))

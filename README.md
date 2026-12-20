@@ -58,6 +58,20 @@ The method is described in the report.
 | the decision, the class and the wording | retries, caching, error handling |
 | | validation, trace files and the report |
 
+### Decision policy (analyst mode, prompt v3)
+
+- The agent calls `inspect_traffic` (all classes), `explain_prediction` and `retrieve_knowledge`
+  once each, then decides from all the evidence.
+- It may choose a class other than the detector's, but it must cite `inspect_traffic` or
+  `explain_prediction` evidence for it.
+- If the evidence points to classes it can't separate, it answers `insufficient_evidence` and
+  asks for human review.
+- Knowledge passages give context and the recommended response only. They are never evidence
+  that a flow is malicious.
+
+The earlier threshold mode, which accepts the detector only with score ≥ 0.80 and margin ≥ 0.30,
+can still be selected with `policy.mode` in a config.
+
 ### Tools (`src/tools/`)
 
 | Tool | Returns |
@@ -93,6 +107,7 @@ python -m src.prep.make_balanced100    # B001–B100 (random, balanced)
 python -m src.prep.make_hard50         # artifacts/case_sets/hard50
 python -m src.prep.benign_profile      # benign profile used by inspect_traffic
 python -m src.prep.attack_signals
+python -m src.eval.make_final_cases    # cases/final60.csv (already in the repo; seed 42)
 ```
 
 You also need a local [Ollama](https://ollama.com) server (default `http://127.0.0.1:11434`)
@@ -117,6 +132,9 @@ python -m src.eval.compare_final        # -> results/final_comparison.md, result
 
 # tests (scripted fake LLM, no model calls)
 python -m pytest
+
+# redraw docs/agent_graph.png from the compiled graph (no LLM call)
+python -m src.agent.draw_graph
 ```
 
 Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.jsonl`,
@@ -145,7 +163,7 @@ knowledge/      retrieval passages and their sources
 cases/          the final 60-case set; labels kept in a separate file, read only by the scorer
 results/        final comparison table and energy-vs-F1 plot
 reports/        detector report, benign profile, development evaluation reports
-docs/           agent report (HTML), agent graph, requirements checklist
+docs/           agent report (HTML), agent graph, requirements checklist, CLAUDE.md (project notes)
 tests/          agent wiring tests (fake LLM) and tool tests
 ids_pipeline.py preprocessing + predict(), used by the tools
 ids_lightgbm.ipynb  detector training notebook
