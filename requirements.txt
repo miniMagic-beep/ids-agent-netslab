@@ -11,3 +11,5 @@ langchain-core==1.9.4
 langgraph==1.3.3
 langchain-ollama==1.2.0
 langchain-openai==1.8.9   # dev only: DeepSeek API while there is no local LLM
+rank_bm25==0.2.2                # BM25 retrieval over knowledge/passages.jsonl
+pytest==9.2.0

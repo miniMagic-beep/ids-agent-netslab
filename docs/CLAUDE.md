@@ -19,21 +19,21 @@ Every claim must be backed by evidence IDs that the harness generated.
 - [x] Dataset downloaded, EDA done
 - [x] Detector trained: **gradient boosting model (LightGBM / GBM)**
 - [ ] Save detector artefacts in the format in §5 (check what exists first)
-- [ ] Four tools (§6) as tested functions
-- [ ] Knowledge base + BM25 retriever
-- [~] Main agent (toy started 13 Dec, renamed 16 Dec): `src/agent/main_agent.py` + `configs/main_agent.yaml` + `prompts/main_agent_system.md`, LangGraph; the detector runs first as a fixed node, then the LLM calls `inspect_traffic`; 12 test cases in `artifacts/`. Evidence IDs, retry, cache, trace and a basic validator all work (tested with a scripted fake LLM). Budgets (max tool calls / seconds) removed on 16 Dec by the owner to keep the code simple; add back before evaluation (brief 2.4/2.5). Inspect/explain tools are written and tested but not yet connected to the agent.
+- [x] Four tools (§6) as tested functions (`tests/test_tools.py`, `tests/test_explainer.py`, `tests/test_detector.py`)
+- [x] Knowledge base + BM25 retriever (18 Dec): `knowledge/passages.jsonl` (19 verified passages), `knowledge/sources.csv`, `src/tools/retrieve_knowledge.py`
+- [~] Main agent (toy started 13 Dec, renamed 16 Dec): `src/agent/main_agent.py` + `configs/main_agent.yaml` + `prompts/main_agent_system.md`, LangGraph; the detector runs first as a fixed node, then the LLM calls `inspect_traffic`; 12 test cases in `artifacts/`. Evidence IDs, retry, cache, trace and a basic validator all work (tested with a scripted fake LLM). Budgets back on 19 Dec (brief 2.4/2.5): `budget:` in every config (10 tool calls, 100k tokens, 120 s), `budget_check` after each tool round, a `budget_warning` node before the last two turns, then `finalize`; a budget stop is flagged (`budget_exhausted`) but not marked incomplete (owner's decision, overrides §7). As of 18 Dec all four tools are connected; the system also gives the LLM 12 raw flow fields (`Flow.summary`) at the start; `src/agent/run_batch.py` runs a batch into `runs/main_agent/<date>_<time>_<model>[_<name>]/` with `batch.csv`. DeepSeek: 12/12 correct and valid on the 12 cases; local qwen3.5:2b: 1/12 completed (schema errors).
   - Dev-only exception to rule 1, owner's decision: the main agent uses the **DeepSeek API** for now (`configs/main_agent.yaml`, key from `DEEPSEEK_API_KEY`). Switch to local Ollama before any evaluation or submission.
-- [ ] LangGraph agent + harness features (§7) → **first end-to-end investigation = MVP**
+- [x] LangGraph agent + harness features (§7) → **first end-to-end investigation = MVP** (the numbers check in the validator still missing)
 - [ ] Evaluation, efficiency comparison, energy, audits, report, video
 
 TODO (owner fills in): attack classes used = `...`; split method = `...`; hardware (CPU/GPU/RAM) = `...`
 
 TODO: gaps found by checking the brief (see `docs/requirements_checklist.md`):
-- [ ] `run_detector` also returns a **model identifier** (brief Part 2.2)
-- [ ] `inspect_traffic` returns **record IDs** and compares **raw dataset fields** only (no engineered `bz_*` or ratio features) (Part 2.2)
-- [ ] `passages.jsonl` / `retrieve_knowledge` include a **URL or bibliographic record** (Part 2.2)
-- [ ] Trace marks cached results **with their origin** (the original call ID) (Part 3.1)
-- [ ] Define and log the behaviour for **invalid tool inputs** from the LLM, e.g. an unknown feature or case (Part 2.1)
+- [x] `run_detector` also returns a **model identifier** (brief Part 2.2)
+- [~] `inspect_traffic` returns **record IDs** (field is there but null: uid is stripped from cases.parquet) and compares **raw dataset fields** only (no engineered `bz_*` or ratio features) (Part 2.2)
+- [x] `passages.jsonl` / `retrieve_knowledge` include a **URL or bibliographic record** (Part 2.2)
+- [x] Trace marks cached results **with their origin** (the original call ID) (Part 3.1)
+- [x] Define and log the behaviour for **invalid tool inputs** from the LLM, e.g. an unknown feature or case (Part 2.1)
 - [ ] **Show** at least one case where conflicting or incomplete evidence leads to an extra call or `insufficient_evidence` (Part 2.1)
 - [ ] Document the dataset's Kaggle version, files used and sampling (Part 1.1)
 - [ ] Document each LLM: source, licence, version, parameter count, quantisation, generation settings (Part 2.3)

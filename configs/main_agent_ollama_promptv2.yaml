@@ -1,0 +1,29 @@
+# 9B with the archived prompt v2 and the detector-gate policy, to rerun and compare with v3.
+llm:
+  provider: ollama                # local model (required for the submission). Dev alternative: configs/main_agent.yaml (deepseek)
+  model: qwen3.5:9b               # change this to try another model on the server (ollama list)
+  base_url: http://127.0.0.1:11434
+  temperature: 0
+  seed: 42                        # fixed seed so runs repeat
+  num_ctx: 16384                  # context window; Ollama's default is small and cuts long prompts silently
+  keep_alive: 2h                  # keep the model loaded between runs
+
+tools: [run_detector, inspect_traffic, explain_prediction, retrieve_knowledge]
+required_tools: [run_detector, inspect_traffic, explain_prediction]   # must succeed at least once, else the run is marked incomplete
+
+knowledge:                        # retrieve_knowledge: BM25 search over cited reference passages
+  path: knowledge/passages.jsonl
+  max_chars: null                 # null = full quotes; a number cuts each passage text (e.g. 300 for an efficient config)
+
+budget:                           # the agent loop stops early enough for finalize to fit; null = no limit
+  max_tool_calls: 10              # run_detector counts as one
+  max_tokens: 100000              # input + output, whole investigation (all LLM calls, finalize included); normal runs use 19-40k (19 Dec)
+  max_wall_s: 120                 # seconds since the investigation started
+
+policy:                           # mode: detector_gate (default). "attack" is only allowed when the detector is confident
+  attack_min_score: 0.80
+  attack_min_margin: 0.30
+
+prompt: prompts/archive/system_v2_20261218.md   # sha256 a15a5c0cc281
+prompt_version: v2
+runs_dir: runs/main_agent

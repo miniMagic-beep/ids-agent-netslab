@@ -10,6 +10,8 @@ artifacts/
 runs/
 *.joblib
 *.db
+# CodeCarbon output files (written into run folders)
+emissions*.csv
 
 # python
 __pycache__/

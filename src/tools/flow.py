@@ -17,6 +17,9 @@ import ids_pipeline as P
 
 IDENTITY_FIELDS = ['uid', 'src_ip', 'src_port', 'dst_ip']
 FEATURE_FIELDS = P.CAT_COLS + P.RAW_NUM_COLS      # same order the detector was trained with
+# The fields the LLM sees at the start of every investigation, so it does not guess them.
+SUMMARY_FIELDS = ['proto', 'service', 'dst_port', 'duration', 'conn_state', 'history',
+                  'src_pkts', 'dst_pkts', 'src_bytes', 'dst_bytes', 'src_ip_bytes', 'dst_ip_bytes']
 
 # Value limits live in the TYPE (Annotated); whether a field is required is decided by
 # giving it a default or not. (Writing `x: int = Field(ge=0)` would make x required.)
@@ -61,6 +64,10 @@ class Flow(BaseModel):
     def features(self) -> dict:
         """The 19 detector fields only: identity dropped."""
         return self.model_dump(include=set(FEATURE_FIELDS))
+
+    def summary(self) -> dict:
+        """The main raw fields (SUMMARY_FIELDS), exactly as recorded: shown to the LLM at the start."""
+        return {field: getattr(self, field) for field in SUMMARY_FIELDS}   # in SUMMARY_FIELDS order
 
     def to_frame(self) -> pd.DataFrame:
         """One-row DataFrame in training column order, for P.predict / the preprocessor."""

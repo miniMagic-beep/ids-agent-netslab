@@ -1,0 +1,31 @@
+# Energy-efficient config: same model and policy as configs/final_9b.yaml; compact prompt, smaller context, tighter budget, shorter passages.
+llm:
+  provider: ollama                # local model (required for the submission). Dev alternative: configs/main_agent.yaml (deepseek)
+  model: qwen3.5:9b               # change this to try another model on the server (ollama list)
+  base_url: http://127.0.0.1:11434
+  temperature: 0
+  seed: 42                        # fixed seed so runs repeat
+  num_ctx: 12288                  # efficient: smaller context (largest call so far ~11k tokens with the long prompt)
+  keep_alive: 2h                  # keep the model loaded between runs
+
+tools: [run_detector, inspect_traffic, explain_prediction, retrieve_knowledge]
+required_tools: [run_detector, inspect_traffic, explain_prediction]   # must succeed at least once, else the run is marked incomplete
+
+knowledge:                        # retrieve_knowledge: BM25 search over cited reference passages
+  path: knowledge/passages.jsonl
+  max_chars: 200                  # efficient: passage quotes cut to 200 characters (mean 229)
+
+budget:                           # the agent loop stops early enough for finalize to fit; null = no limit
+  max_tool_calls: 8               # efficient: the compact prompt needs 4 (detector + 3); the warning starts at 2 turns left
+  max_tokens: 50000               # efficient
+  max_llm_calls: 7                # efficient: normally 4 (agent x3 + finalize)
+  max_wall_s: 120                 # seconds since the investigation started
+
+policy:
+  mode: analyst                    # prompt v3: the agent decides; the detector is one piece of evidence
+  attack_min_score: 0.80           # not used by the analyst policy (kept for prompts v1/v2)
+  attack_min_margin: 0.30
+
+prompt: prompts/main_agent_system_compact.md   # compact prompt (efficient config); the normal prompt is unchanged
+prompt_version: v3-compact
+runs_dir: runs/main_agent

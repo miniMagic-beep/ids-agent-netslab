@@ -169,9 +169,33 @@ Viewed as a binary detector (benign vs. any attack), it reaches F1 0.988. It fla
 
 ![Confusion matrix](figures/confusion_matrix.png)
 
+Confusion matrix in numbers (rows = true class, columns = predicted class; model `lightgbm-ids-7f294e6a805e`, 125,277 test flows, accuracy 0.9453):
+
+| true \ predicted | benign | bruteforce | ddos | dos | probe | web |
+|---|---:|---:|---:|---:|---:|---:|
+| **benign** | **14,657** | 851 | 111 | 337 | 7 | 8 |
+| **bruteforce** | 155 | **2,997** | 19 | 17 | 3 | 5 |
+| **ddos** | 416 | 724 | **20,631** | 1,270 | 7 | 14 |
+| **dos** | 545 | 692 | 1,041 | **33,797** | 8 | 8 |
+| **probe** | 106 | 203 | 22 | 3 | **23,098** | 6 |
+| **web** | 132 | 126 | 13 | 2 | 3 | **23,243** |
+
+As row percentages (where each true class ends up):
+
+| true \ predicted | benign | bruteforce | ddos | dos | probe | web |
+|---|---:|---:|---:|---:|---:|---:|
+| **benign** | **91.8** | 5.3 | 0.7 | 2.1 | 0.0 | 0.1 |
+| **bruteforce** | 4.8 | **93.8** | 0.6 | 0.5 | 0.1 | 0.2 |
+| **ddos** | 1.8 | 3.1 | **89.5** | 5.5 | 0.0 | 0.1 |
+| **dos** | 1.5 | 1.9 | 2.9 | **93.6** | 0.0 | 0.0 |
+| **probe** | 0.5 | 0.9 | 0.1 | 0.0 | **98.5** | 0.0 |
+| **web** | 0.6 | 0.5 | 0.1 | 0.0 | 0.0 | **98.8** |
+
 **Observations**
 - **Probe and web** are almost perfectly separated, thanks to their distinctive connection states (`REJ`/`S0` scans) and HTTP fields.
-- **DoS vs. DDoS** are the main source of confusion: 6 % of DDoS flows are predicted as DoS. Both use the same tools (hping3, nping), and per flow they differ mainly in how many sources send traffic. That is not visible without the source IPs, which are deliberately excluded.
+- **DoS vs. DDoS** are the main source of confusion: 1,270 DDoS flows (5.5 %) are predicted as DoS and 1,041 DoS flows (2.9 %) as DDoS. Both use the same tools (hping3, nping). What really separates them, how many sources attack at the same time, is not visible in one flow. §8.4 explains what the detector uses instead.
+- **Bruteforce works as a catch-all class:** 2,596 flows of other classes are predicted as bruteforce, nearly as many as the 2,997 correct ones, so a bruteforce prediction is right only 54 % of the time.
+- **Attacks predicted as benign** (the dangerous misses): 1,354 flows (1.2 % of attack flows), spread over all attack classes. **False alarms**: 1,314 benign flows (8.2 %), mostly predicted as bruteforce (851) or dos (337).
 - **Bruteforce** has high recall (0.94) but low precision (0.54). The class weight of 6.3 pushes the decision boundary towards this small class, and labels come from which capture file a flow was in. Only 32 % of bruteforce-labelled flows go to the FTP or SSH ports (21/22). The rest are ordinary DNS, HTTPS and STUN background flows (ports 53, 443, 3478) recorded during the attack runs. Those flows are labelled bruteforce even though they look like benign traffic, so some of the confusion with benign is label noise rather than model error.
 
 ### 8.2 Feature importance
@@ -197,12 +221,58 @@ Attack recognition generalises well to unseen host pairs: probe and web stay at 
 
 ![Host-pair-disjoint confusion matrix](figures/confusion_matrix_hostpair.png)
 
+### 8.4 How the detector separates DoS from DDoS
+
+A single DoS flow and a single DDoS flow can in principle be identical, and both classes use the same five attack types (training split):
+
+| attack_type | ddos | dos |
+|---|---:|---:|
+| udp | 40,198 | 102,632 |
+| syn | 31,668 | 14,496 |
+| tcp_ack | 18,276 | 15,998 |
+| slowloris | 11,321 | 28,131 |
+| icmp | 5,977 | 7,643 |
+
+So the detector cannot simply recognise the attack tool. In this testbed, however, the two scenarios leave different side effects in each flow (training split):
+
+| | DoS (one source) | DDoS (many sources) |
+|---|---:|---:|
+| Median packets sent per flow (`src_pkts`) | 25 | 8 |
+| Median bytes on the wire (`src_ip_bytes`) | 1,120 | 392 |
+| Median duration | 53 s | 4.7 s |
+| Protocol UDP / TCP | 56 % / 44 % | 34 % / 65 % |
+| `conn_state` S0 (no reply) | 55 % | 29 % |
+| `conn_state` RSTO or RSTRH (connection reset) | 7 % | 42 % |
+| `history` `ShR` (handshake, then reset) | 5 % | 26 % |
+| `dst_port` 80 | 38 % | 60 % |
+
+Three effects explain the differences:
+1. **The load is split.** With many sources, each one sends less, so DDoS flows are shorter and smaller, even though the attack as a whole is larger.
+2. **The victim reacts differently.** Under the combined load of a DDoS, the target resets connections far more often (RSTO, RSTRH, `ShR`). Under a single-source DoS, more flows simply get no reply (S0, history `D`).
+3. **The two scenarios used different protocols and targets:** more TCP to port 80 in the DDoS runs, more UDP in the DoS runs.
+
+The detector therefore learns *which kind of flow is typical of the DDoS recording*, not *how many attackers there are*. Flows that fall in the overlap, such as a long DDoS flow or a short DoS flow that gets reset, are misclassified. These cues depend on how this testbed ran its attacks: the number of attacker machines, the tool settings and how the victim server behaved. On another network a single-source DoS could produce "DDoS-like" flows, so this part of the model may not generalise (see §9).
+
+### 8.5 Confidence thresholds: what a simple abstention rule achieves
+
+The LLM agent (separate write-up) uses a decision policy that only accepts a detector answer when the top class probability is ≥ 0.80 and the gap to the second class is ≥ 0.30. Applied to the detector alone on the test split, this rule gives:
+
+| | Flows decided | Accuracy on decided flows |
+|---|---:|---:|
+| Detector alone | 125,277 (100 %) | 94.5 % |
+| Detector + threshold rule | 111,895 (89.3 %) | 98.9 % |
+
+Of the 6,854 errors, 5,633 fall below the thresholds; the other 1,221 are confident mistakes. This rule is the baseline any agent must beat: it raises accuracy without any LLM, at the cost of sending 10.7 % of flows to a human.
+
 ## 9. Limitations
 
-1. **No timestamps** in the flow table, so a temporal split was not possible. Time-based features (flows per source per second), which would help separate DoS from DDoS, cannot be computed.
+1. **No timestamps** in the flow table, so a temporal split was not possible. Time-based features (flows per source per second, distinct sources per target), which would separate DoS from DDoS directly, cannot be computed. Classifying traffic windows instead of single flows is not possible either:
+   - The row order of `Network_Dataset.csv` is grouped by class (the class changes only 7 times along 1.7 million rows), so neighbouring rows are no proxy for time and would leak the label.
+   - The raw packet captures that do have timestamps (about 136 GB) were not downloaded.
+   - Each scenario was recorded separately, so even real time windows would almost always hold a single class.
 2. **File-level labelling:** background traffic captured during an attack run carries the attack label. This caps achievable precision, especially for bruteforce.
 3. **False alarms on unseen benign hosts** (28 % under the host-pair split). Possible remedies: more diverse benign training traffic, a decision threshold tuned for a target false-alarm rate, or recalibrating the benign reference statistics on the deployment network.
-4. **Single testbed:** all traffic comes from one lab, and performance on other networks is unverified.
+4. **Single testbed:** all traffic comes from one lab, and performance on other networks is unverified. The DoS/DDoS separation in particular rests on side effects of how this testbed ran its attacks (§8.4), not on the number of attackers.
 5. The radio-layer telemetry (`Lower_Layer_Data.db`) was not used. It shares no join key with the flow table.
 
 ## 10. Reproducing

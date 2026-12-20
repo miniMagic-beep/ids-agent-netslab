@@ -1,0 +1,31 @@
+# Main agent: detector (run first by the system) + traffic inspector + SHAP explainer. Run: python -m src.agent.main_agent --case C002 --config configs/main_agent_ollama.yaml
+llm:
+  provider: ollama                # local model (required for the submission). Dev alternative: configs/main_agent.yaml (deepseek)
+  model: qwen3.5:35b-a3b               # change this to try another model on the server (ollama list)
+  base_url: http://127.0.0.1:11434
+  temperature: 0
+  seed: 42                        # fixed seed so runs repeat
+  num_ctx: 16384                  # context window; Ollama's default is small and cuts long prompts silently
+  keep_alive: 2h                  # keep the model loaded between runs
+
+tools: [run_detector, inspect_traffic, explain_prediction, retrieve_knowledge]
+required_tools: [run_detector, inspect_traffic, explain_prediction]   # must succeed at least once, else the run is marked incomplete
+
+knowledge:                        # retrieve_knowledge: BM25 search over cited reference passages
+  path: knowledge/passages.jsonl
+  max_chars: null                 # null = full quotes; a number cuts each passage text (e.g. 300 for an efficient config)
+
+budget:                           # the agent loop stops early enough for finalize to fit; null = no limit
+  max_tool_calls: 10              # run_detector counts as one
+  max_tokens: 100000              # input + output, whole investigation (all LLM calls, finalize included); normal runs use 19-40k (19 Dec)
+  max_wall_s: 120                 # seconds since the investigation started
+
+policy:
+  mode: analyst                    # prompt v3: the agent decides; the detector is one piece of evidence
+  attack_min_score: 0.80           # not used by the analyst policy (kept for prompts v1/v2)
+  attack_min_margin: 0.30
+
+prompt: prompts/main_agent_system.md
+prompt_version: v5                # v5 (20 Dec): decision rules moved to finalize_rules, agent replies DONE; v3: prompts/archive/system_v3_20261219.md (configs/main_agent_qwen27b_promptv3.yaml); older: _promptv1.yaml, _promptv2.yaml; v4 (tried 19 Dec): prompts/archive/system_v4_20261219.md
+finalize_rules: prompts/main_agent_finalize_rules.md   # sent only with the finalize instruction
+runs_dir: runs/main_agent

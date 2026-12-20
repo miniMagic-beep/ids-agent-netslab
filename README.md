@@ -154,8 +154,8 @@ ids_pipeline.py                 preprocessing + predict(): used by the tools
 ids_lgbm_bundle.joblib          trained model (preprocessor + LightGBM + class names)
 ids_lightgbm.ipynb              detector notebook: EDA, split, training, evaluation
 reports/REPORT.md, metrics.json detector write-up and metrics
-infer.py, predict.py            standalone scripts that run the detector on CSVs (not used by the agent)
-docs/                           brief (PDF), CLAUDE.md, requirements checklist, agent graph
+predict.py                      standalone script that runs the detector on a CSV (not used by the agent)
+docs/                           CLAUDE.md, requirements checklist, agent graph
 ```
 
 ---
