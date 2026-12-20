@@ -1,181 +1,166 @@
-# NetsLab IDS Investigation Agent — working README (temporary)
-
-> Working notes on the project as it stands now (14 Dec 2026). The final README (licences,
-> model links, full reproduction commands) gets written near the end; see CLAUDE.md §10.
-
-## What this is
+# NetsLab IDS Investigation Agent
 
 An LLM agent that investigates one network flow from the **NetsLab-5GORAN-IDD** dataset and
-decides **benign**, **attack** or **insufficient_evidence**. It doesn't guess: it calls tools
-(the trained intrusion detector, for now), and every claim in its answer must cite an
-**evidence ID** created by the harness for a real tool result. A validator checks this afterwards.
+decides **benign**, an attack class (**bruteforce, ddos, dos, probe, web**) or
+**insufficient_evidence**. It runs on a local model (Qwen 3.5 in Ollama) and uses four tools.
+It may cite only **evidence IDs** that our code created for real tool results, and a validator
+checks every assessment afterwards.
 
-The current version has two tools (the detector, run first by the system, and the traffic inspector), with the LLM accessed through the DeepSeek API.
-The brief requires a **local** open model and **at least 3 tools** for the final submission.
+Full write-up with all tables: [`docs/agent_report.html`](docs/agent_report.html).
+Detector write-up: [`reports/REPORT.md`](reports/REPORT.md).
 
----
+## Results in brief
 
-## Project status
+60 test flows (`cases/final60.csv`): 40 easy flows, where the detector is right, and 20 hard
+flows, where it is wrong or unsure. Each model ran every case once at temperature 0 with seed 42.
+Undecided and crashed runs count as wrong.
 
-| Part | State |
+| Run | Accuracy | Easy | Hard | Macro F1 | FPR | Total energy / investigation | Latency |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| qwen3.5:35b-a3b (MoE) | 70.0% | 95.0% | 20.0% | 0.734 | 11.1% | 9.4 kJ | 26.2 s |
+| qwen3.5:9b | 66.7% | 95.0% | 10.0% | 0.689 | 33.3% | 11.4 kJ | 29.0 s |
+| qwen3.5:9b, **efficient config** | 73.3% | 100.0% | 20.0% | 0.740 | 22.2% | **6.5 kJ** | 16.5 s |
+| qwen3.5:27b | 65.0% | 92.5% | 10.0% | 0.716 | 11.1% | 38.4 kJ | 94.1 s |
+| detector alone (no LLM) | 73.3% | 100.0% | 20.0% | 0.740 | 22.2% | – | – |
+
+The 27b row is from the first GPU server. Its rerun on the second server has no GPU energy
+reading but the same accuracy (65.0%). All runs, both servers: [`results/final_comparison.md`](results/final_comparison.md).
+
+- **100% of cited evidence IDs resolve** in every run, and every assessment validates.
+- **No run beats the detector alone.** On easy flows the agent confirms the detector. On hard
+  flows it mostly repeats the detector's wrong class or declines to decide. Today the agent adds
+  traceability, not accuracy.
+- **The efficient config cuts energy by 43%** (11.4 → 6.5 kJ per investigation) with no loss of
+  accuracy, but it gave the detector's answer on all 60 flows.
+- On 100 random test flows (`B001–B100`), the efficient agent scored 97.0%, the same as the
+  detector, with all 100 assessments valid.
+- Run-to-run noise is about 3 points, so the models can't be ranked on accuracy from one run each.
+
+Energy is the GPU's NVML counter (NVIDIA A40) plus a CodeCarbon estimate for the local CPU and RAM.
+The method is described in the report.
+
+## How one investigation works
+
+![agent graph](docs/agent_graph.png)
+
+1. **detector**: our code stores the flow's 12 raw fields as evidence and runs the detector.
+2. **agent ⇄ tools**: the LLM chooses which tools to call and with which arguments. Our code runs
+   them and returns each result with a new evidence ID: `EV-<investigation-id>-<tool>-<n>`.
+3. **finalize**: the LLM fills a fixed `Assessment` schema with a decision, class, severity,
+   findings that cite evidence IDs, alternatives, limitations, recommended response and confidence.
+4. **validate**: our code checks the required tools, the citations and the decision policy. A
+   failed assessment goes back to the LLM once with the list of issues.
+5. **report**: our code writes `report.md` without an LLM call.
+
+| The LLM decides | The harness (our code) controls |
 |---|---|
-| Detector (LightGBM, 6 classes) | ✅ Done: test accuracy 0.945, macro F1 0.908, false-alarm rate 0.082 (`reports/REPORT.md`) |
-| Cases for the agent | ✅ 12 test-split flows (2 per class), IDs C001–C012, no labels |
-| Tool: `run_detector` | ✅ Working, connected to the agent |
-| Tool: `inspect_traffic` | ✅ Working, connected to the agent |
-| Tool: `explain_prediction` (SHAP) | 🟡 Working, **not connected** yet |
-| Tool: `retrieve_knowledge` + knowledge base | ⬜ Not started |
-| Agent loop (LangGraph) + harness + validator | ✅ Working (detector node + LLM tool loop) |
-| Local LLM (Ollama) | ⬜ Not installed yet; DeepSeek API used for development |
-| Evaluation, efficiency/energy, report, video | ⬜ Not started |
+| which tools to call after the detector, and their arguments | evidence IDs (the LLM can't invent them) |
+| when to stop collecting evidence | budgets: 10 tool calls, 100k tokens, 120 s |
+| the decision, the class and the wording | retries, caching, error handling |
+| | validation, trace files and the report |
 
-Full requirement-by-requirement list: `docs/requirements_checklist.md`.
+### Tools (`src/tools/`)
 
----
+| Tool | Returns |
+|---|---|
+| `run_detector` | LightGBM class, probability, margin between the top two classes, all class probabilities, model ID |
+| `inspect_traffic` | for each raw field, the share of each class's training flows with a similar value, and the benign percentile |
+| `explain_prediction` | SHAP contributions for one class (log-odds) |
+| `retrieve_knowledge` | BM25 over 19 cited passages (MITRE ATT&CK, NIST, OWASP, IETF, Nmap) in `knowledge/passages.jsonl` |
+
+### The detector
+
+LightGBM over Zeek connection fields plus engineered features. IPs, ports and `uid` are not
+features. The data is de-duplicated (1.72 M → 0.80 M rows) and split by session 70/15/15.
+On the test split: accuracy 0.945, macro F1 0.908. Details are in `reports/REPORT.md`.
 
 ## Setup
 
 ```bash
 # Python 3.12, from the project root
 pip install -r requirements.txt
+```
 
-# API key for the LLM (development only); .env is git-ignored
-#   open .env and fill in:  DEEPSEEK_API_KEY=sk-...
+You also need these files. They are git-ignored because of their size:
 
-# Build the agent's input files (only needed once; ~3 s; does NOT retrain the model)
-python -m src.prep.make_cases
+- `ids/Network_Dataset.csv`: the NetsLab-5GORAN-IDD dataset
+- `ids_lgbm_bundle.joblib`: the trained detector, produced by `ids_lightgbm.ipynb`
+- `artifacts/`: the case files, rebuilt from the dataset with:
 
-# Benign traffic profile + report (~4 s): reports/BENIGN_PROFILE.md, artifacts/benign_profile.json
-python -m src.prep.benign_profile
-
-# Which parameters flag each attack class vs benign (~4 s): reports/figures/attack_signals_heatmap.png,
-# artifacts/attack_signals.json and the dashboard's data files in artifacts/dashboard/
+```bash
+python -m src.prep.make_cases          # split + C001–C012, benign reference stats
+python -m src.prep.make_eval100        # E001–E100 (includes hard cases)
+python -m src.prep.make_balanced100    # B001–B100 (random, balanced)
+python -m src.prep.make_hard50         # artifacts/case_sets/hard50
+python -m src.prep.benign_profile      # benign profile used by inspect_traffic
 python -m src.prep.attack_signals
 ```
 
-Needs `ids/Network_Dataset.csv` (the dataset) and `ids_lgbm_bundle.joblib` (the trained model).
-
----
+You also need a local [Ollama](https://ollama.com) server (default `http://127.0.0.1:11434`)
+with the model from the config pulled, e.g. `ollama pull qwen3.5:9b`. Energy measurement needs a
+GPU energy logger at `http://127.0.0.1:8900`. Without one, pass `--no-energy`.
 
 ## How to run
 
 ```bash
-python -m src.agent.main_agent --list                        # show the case IDs
-python -m src.agent.main_agent --case C002                   # investigate one case
-python -m src.agent.main_agent --case C002 --show-llm        # ...and print every prompt + raw LLM reply
-python -m src.agent.main_agent --show runs/main_agent/<run-id>      # print the prompts/replies of an earlier run
+# one investigation
+python -m src.agent.main_agent --case B013 --config configs/final_35b_moe.yaml
+python -m src.agent.main_agent --show runs/<batch>/<investigation-id>      # replay prompts, no LLM call
 
-python -m tests.test_main_agent                        # wiring tests (fake LLM, no API calls)
-python -m src.agent.draw_graph                        # redraw docs/agent_graph.png
+# a batch
+python -m src.agent.run_batch --mode efficient --cases-file cases/final60.csv
+python -m src.agent.run_batch --config configs/final_9b.yaml --cases B001 B002 --no-energy
+
+# final evaluation: run + score one model, then compare all models and baselines
+python -m src.eval.final_eval --config configs/final_27b.yaml --cases cases/final60.csv --repeats 1
+python -m src.eval.final_eval --mode efficient
+python -m src.eval.compare_final        # -> results/final_comparison.md, results/energy_vs_f1.png
+
+# tests (scripted fake LLM, no model calls)
+python -m pytest
 ```
 
-Each run takes ~5–7 s and costs ~3,000 input + ~800 output tokens.
+Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.jsonl`,
+`llm_calls.jsonl`, `conversation.json`, `assessment.json`, `validation.json` and `report.md`.
 
----
+### Configs
 
-## How one investigation works
+| Config | Model | Notes |
+|---|---|---|
+| `configs/final_9b.yaml` | qwen3.5:9b | normal config, prompt v3 (`--mode normal`) |
+| `configs/final_9b_efficient.yaml` | qwen3.5:9b | compact prompt, fixed tool path, smaller budgets (`--mode efficient`) |
+| `configs/final_27b.yaml` | qwen3.5:27b | normal config, model tag changed |
+| `configs/final_35b_moe.yaml` | qwen3.5:35b-a3b | normal config, model tag changed |
+| `configs/main_agent*.yaml` | various | development configs used by the reports in `reports/` |
 
-![agent graph](docs/agent_graph.png)
-
-1. **agent**: the LLM gets the system prompt and "Investigate case C002." It replies with a
-   tool call: `run_detector(case_id="C002")`.
-2. **tools**: the harness runs the tool, stores the result as
-   `EV-<investigation-id>-run_detector-1`, and sends `{evidence_id, result}` back to the LLM.
-3. Back to **agent**: the LLM can call another tool or stop. This repeats until it stops
-   (no budgets for now).
-4. **finalize**: the LLM must return a structured `Assessment` (decision, suspected class,
-   severity, findings with evidence IDs, alternatives, limitations, response, confidence).
-5. **validate**: the harness checks the assessment and writes all files.
-
-**Who does what:**
-
-| The LLM decides... | The harness (our code) controls... |
-|---|---|
-| which tool to call, with which arguments | evidence IDs (the LLM can't make them up) |
-| when to stop | (budgets removed for now) |
-| the wording of the assessment | retry once on a crash; invalid inputs go back to the LLM as errors |
-| | caching: same tool + same args → reuse, marked `cached_from` |
-| | whether the run is complete (required tools succeeded?) |
-| | validation and all saved files |
-
-**Decision policy** (system prompt + validator, thresholds in `configs/main_agent.yaml`):
-- `attack` only if the detector predicts an attack class with score ≥ 0.80 **and** a gap of
-  ≥ 0.30 between the top two classes. The suspected class must equal the detector's class.
-- `benign` only under the same confidence conditions for the benign class.
-- Otherwise `insufficient_evidence` and human review.
-
----
-
-## Output of a run: `runs/main_agent/<investigation-id>/`
-
-| File | Contents |
-|---|---|
-| `trace.jsonl` | One line per event: start, each LLM call (tokens), each tool call (call ID, args, status, duration, evidence ID, result, cached?), validation |
-| `llm_calls.jsonl` | Exact prompt sent and raw reply for every LLM call, plus tool definitions and token usage |
-| `assessment.json` | The final structured assessment (+ `incomplete` flag set by the harness) |
-| `validation.json` | `valid`, list of `issues`, cited vs resolved IDs, tool/LLM call counts, tokens, time |
-
-**What the validator checks:** required tools succeeded · case ID matches · every cited evidence ID
-exists · every finding cites at least one ID · the decision follows the policy.
-**Not yet checked:** whether numbers inside a claim match the evidence.
-
----
-
-## Files
+## Repository layout
 
 ```
-README.md                       this file
-requirements.txt                pinned package versions
-.env                            API key (git-ignored, never commit)
-
-configs/main_agent.yaml                LLM choice, tools, policy thresholds, paths
-prompts/main_agent_system.md           system prompt: task, tool description, decision policy, citation rules
-
-src/agent/main_agent.py         THE AGENT: prompts, Assessment schema, LLM, harness, graph, validator, CLI
-src/agent/draw_graph.py         draws docs/agent_graph.png from the real graph
-
-src/tools/common.py             loads model/cases/stats once; ToolError; model ID
-src/tools/detect.py             run_detector        (connected)
-src/tools/inspect.py            inspect_traffic     (not connected yet)
-src/tools/explain.py            explain_prediction  (not connected yet)
-
-src/prep/make_cases.py          rebuilds the notebook's split -> artifacts/
-src/prep/benign_profile.py      benign traffic statistics (train split) -> reports/BENIGN_PROFILE.md
-src/prep/attack_signals.py      flags parameters that separate each attack class from benign
-
-artifacts/ (git-ignored)
-  cases.parquet                 C001–C012: dataset fields only (no labels, IPs, ports or uid)
-  labels.csv                    true labels: evaluation only, the agent never reads it
-  benign_stats.json             benign reference (median, IQR, p5, p95) from TRAIN benign rows
-
-tests.test_main_agent.py         3 wiring tests with a fake LLM
-
-ids_pipeline.py                 preprocessing + predict(): used by the tools
-ids_lgbm_bundle.joblib          trained model (preprocessor + LightGBM + class names)
-ids_lightgbm.ipynb              detector notebook: EDA, split, training, evaluation
-reports/REPORT.md, metrics.json detector write-up and metrics
-predict.py                      standalone script that runs the detector on a CSV (not used by the agent)
-docs/                           CLAUDE.md, requirements checklist, agent graph
+src/agent/      main_agent.py (graph, harness, validator, CLI), run_batch.py, draw_graph.py
+src/tools/      the four tools + shared loading (common.py)
+src/eval/       final_eval, compare_final, scoring, energy measurement, case selection
+src/prep/       case sets and benign/attack reference statistics
+prompts/        system prompts (normal, compact, finalize rules); archive/ holds earlier versions
+configs/        agent configs (see above)
+knowledge/      retrieval passages and their sources
+cases/          the final 60-case set; labels kept in a separate file, read only by the scorer
+results/        final comparison table and energy-vs-F1 plot
+reports/        detector report, benign profile, development evaluation reports
+docs/           agent report (HTML), agent graph, requirements checklist
+tests/          agent wiring tests (fake LLM) and tool tests
+ids_pipeline.py preprocessing + predict(), used by the tools
+ids_lightgbm.ipynb  detector training notebook
+predict.py      standalone detector inference on a CSV
 ```
 
----
+## Limits and next steps
 
-## The detector in one paragraph
-
-LightGBM, multiclass: benign + bruteforce, ddos, dos, probe, web. Features: the Zeek connection fields
-(protocol, service, connection state, TCP flag history, bytes, packets, duration, HTTP fields) plus
-engineered ones (flag counts, ratios, bytes/packet, packets/second, distance from the benign profile).
-IPs, source port and `uid` are **not** features. Data is de-duplicated first (1.72 M → 0.80 M rows),
-then split **by session** (`uid` hashed into 20 buckets → 70/15/15), so a session never spans train and test.
-A stricter split by host pair is reported as a robustness check: attacks are still caught, but benign
-false alarms rise to 0.28.
-
----
-
-## Next steps
-
-1. Connect `inspect_traffic` and `explain_prediction` → 3 tools per investigation (brief minimum).
-2. Knowledge base (~20–40 passages: MITRE ATT&CK, NIST, CISA, papers) + BM25 `retrieve_knowledge`.
-3. Install Ollama + a local Qwen3 model and switch `configs/main_agent.yaml` to it.
-4. `report.md` per run; numeric check in the validator.
-5. Evaluation on ≥20 cases, diagnostic run, baseline vs efficient config with energy measurement.
+1. The agent doesn't add accuracy over the detector. On hard flows it repeats the detector's
+   mistake or declines.
+2. Only one run per model. `--repeats 3` would give a spread.
+3. A malformed tool call from the model ends the investigation without an assessment
+   (seen once, on case B035).
+4. The validator doesn't check yet whether the numbers in claims match the cited evidence.
+5. The efficient config never disagrees with the detector. A compact prompt that keeps a
+   reasoning step might keep the energy saving without losing that judgement.
+6. Still to do: a diagnostic run with a tool disabled or failing, and a manual audit of about 6 cases.
