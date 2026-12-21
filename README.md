@@ -94,11 +94,16 @@ On the test split: accuracy 0.945, macro F1 0.908. Details are in `reports/REPOR
 pip install -r requirements.txt
 ```
 
-You also need these files. They are git-ignored because of their size:
+Then get the data and the model. Both are git-ignored because of their size.
 
-- `ids/Network_Dataset.csv`: the NetsLab-5GORAN-IDD dataset
-- `ids_lgbm_bundle.joblib`: the trained detector, produced by `ids_lightgbm.ipynb`
-- `artifacts/`: the case files, rebuilt from the dataset with:
+1. **Dataset:** NetsLab-5GORAN-IDD on Kaggle (`netslabdemo/netslab-5g-oran-idd`, version 4).
+   Only two of the top-level files are needed, not the raw captures (about 136 GB). Put them in `ids/`:
+   - `ids/Network_Dataset.csv`: used by the notebook and the case scripts
+   - `ids/Network_Dataset.db`: the same table in SQLite, used only by `tests/test_detector.py`
+2. **Detector:** run `ids_lightgbm.ipynb` top to bottom. It trains the LightGBM detector (seed 42)
+   and saves `ids_lgbm_bundle.joblib` and `reports/metrics.json`.
+3. **Case files** in `artifacts/`: these commands rebuild exactly the cases used in the report
+   (fixed seeds, about 30 s in all):
 
 ```bash
 python -m src.prep.make_cases          # split + C001–C012, benign reference stats
@@ -107,8 +112,10 @@ python -m src.prep.make_balanced100    # B001–B100 (random, balanced)
 python -m src.prep.make_hard50         # artifacts/case_sets/hard50
 python -m src.prep.benign_profile      # benign profile used by inspect_traffic
 python -m src.prep.attack_signals
-python -m src.eval.make_final_cases    # cases/final60.csv (already in the repo; seed 42)
 ```
+
+`cases/final60.csv`, the final 60-case set, is already in the repo (`src/eval/make_final_cases.py`
+made it, seed 42).
 
 You also need a local [Ollama](https://ollama.com) server (default `http://127.0.0.1:11434`)
 with the model from the config pulled, e.g. `ollama pull qwen3.5:9b`.
@@ -151,7 +158,7 @@ python -m src.eval.final_eval --config configs/final_27b.yaml --cases cases/fina
 python -m src.eval.final_eval --mode efficient
 python -m src.eval.compare_final        # -> results/final_comparison.md, results/energy_vs_f1.png
 
-# tests (scripted fake LLM, no model calls)
+# tests: a scripted fake LLM, no model calls, but they need the dataset, model and artifacts/ above
 python -m pytest
 
 # redraw docs/agent_graph.png from the compiled graph (no LLM call)
@@ -169,7 +176,7 @@ Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.
 | `configs/final_9b_efficient.yaml` | qwen3.5:9b | compact prompt, fixed tool path, smaller budgets (`--mode efficient`) |
 | `configs/final_27b.yaml` | qwen3.5:27b | normal config, model tag changed |
 | `configs/final_35b_moe.yaml` | qwen3.5:35b-a3b | normal config, model tag changed |
-| `configs/main_agent*.yaml` | various | development configs used by the reports in `reports/` |
+| `configs/main_agent*.yaml` | various | development configs used by the reports in `reports/`; `main_agent.yaml` uses the DeepSeek API and needs `DEEPSEEK_API_KEY` in a `.env` file |
 
 ## Repository layout
 

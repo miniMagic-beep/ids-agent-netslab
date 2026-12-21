@@ -13,3 +13,6 @@ langchain-ollama==1.2.0
 langchain-openai==1.8.9   # dev only: DeepSeek API while there is no local LLM
 rank_bm25==0.2.2                # BM25 retrieval over knowledge/passages.jsonl
 pytest==9.2.0
+matplotlib==3.11.2              # figures, agent graph, energy plot
+psutil==7.1.0                   # peak memory during runs
+codecarbon==3.3.3               # local CPU/RAM energy
