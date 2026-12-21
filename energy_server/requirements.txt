@@ -1,0 +1,5 @@
+# for the GPU host that runs Ollama (not the harness machine); versions not pinned
+fastapi
+uvicorn
+nvidia-ml-py      # provides the pynvml module
+psutil

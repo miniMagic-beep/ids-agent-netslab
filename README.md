@@ -111,8 +111,29 @@ python -m src.eval.make_final_cases    # cases/final60.csv (already in the repo;
 ```
 
 You also need a local [Ollama](https://ollama.com) server (default `http://127.0.0.1:11434`)
-with the model from the config pulled, e.g. `ollama pull qwen3.5:9b`. Energy measurement needs a
-GPU energy logger at `http://127.0.0.1:8900`. Without one, pass `--no-energy`.
+with the model from the config pulled, e.g. `ollama pull qwen3.5:9b`.
+
+### GPU energy server (`energy_server/`)
+
+Energy measurement uses a small FastAPI service that runs next to Ollama on the GPU host. It only
+reads NVML counters and never touches Ollama. The harness calls `POST /start` and `POST /stop`
+around each investigation (`src/eval/energy.py`) and gets back the GPU energy for that window.
+It uses the driver's energy counter (`nvmlDeviceGetTotalEnergyConsumption`), with 100 ms power
+samples integrated as a cross-check. Other endpoints: `GET /health`, `GET /hardware`, and
+`POST /idle`, which measures idle power before a run.
+
+```bash
+# on the GPU host
+pip install -r energy_server/requirements.txt
+cd energy_server && ENERGY_DATA_DIR=./energy_logs uvicorn energy_server:app --host 127.0.0.1 --port 8900
+
+# on the harness machine, if the GPU host is remote: forward the port
+ssh -N -L 8900:127.0.0.1:8900 -L 11434:127.0.0.1:11434 <gpu-host>
+```
+
+It writes `hardware.json`, `samples.csv`, `runs.csv` and `idle.json` to `ENERGY_DATA_DIR`. The
+reading covers the whole GPU, so run one investigation at a time. Without the server, pass
+`--no-energy` to `run_batch`.
 
 ## How to run
 
@@ -165,6 +186,7 @@ results/        final comparison table and energy-vs-F1 plot
 reports/        detector report, benign profile, development evaluation reports
 docs/           agent report (HTML), agent graph, requirements checklist, CLAUDE.md (project notes)
 tests/          agent wiring tests (fake LLM) and tool tests
+energy_server/  GPU energy logger (FastAPI + NVML), runs on the Ollama host
 ids_pipeline.py preprocessing + predict(), used by the tools
 ids_lightgbm.ipynb  detector training notebook
 predict.py      standalone detector inference on a CSV
