@@ -8,6 +8,9 @@ checks every assessment afterwards.
 
 Full write-up with all tables: [`docs/agent_report.html`](docs/agent_report.html).
 Detector write-up: [`reports/REPORT.md`](reports/REPORT.md).
+Example investigation, with every file the harness writes:
+[`runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/`](runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/)
+(qwen3.5:9b, efficient config; start with `report.md`).
 
 ## Results in brief
 
