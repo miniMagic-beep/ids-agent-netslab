@@ -171,21 +171,20 @@ python -m src.agent.draw_graph
 
 Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.jsonl`,
 `llm_calls.jsonl`, `conversation.json`, `assessment.json`, `validation.json` and `report.md`.
-### Final run outputs in the repo
+### Example run in the repo
 
-`src.eval.final_eval` writes two folders per model, and the repo keeps the small parts of both:
+Run outputs are not in the repo, except one complete investigation:
+[`runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/`](runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/).
+It's case B013 (true class benign) from the final evaluation, run with qwen3.5:9b and the
+efficient config. The agent answered benign with high confidence, and the validation passed.
+Start with its `report.md`, or replay its prompts and replies with:
 
-- `runs/final_<model>/`: the scored results (`final_results.md` and `.csv`), the config used and
-  the case list.
-- `runs/final_<model>_r1/`: the run itself. The repo keeps `hardware.json` (the GPU server and
-  local machine), `resources.csv` (latency, tokens and energy for each case) and `batch.csv`.
-  The per-investigation folders, about 50 MB in all, are left out, except one complete example:
-  [`runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/`](runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/).
-  That's case B013 (true class benign) run with qwen3.5:9b and the efficient config. The agent
-  answered benign with high confidence, and the validation passed. Start with its `report.md`.
+```bash
+python -m src.agent.main_agent --show runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba
+```
 
-`python -m src.eval.compare_final` rebuilds `results/final_comparison.md` and
-`results/energy_vs_f1.png` from these files, without running any model.
+The results of all final runs are summarised in `results/final_comparison.md`. To rebuild that
+table, run the final evaluation first (`src.eval.final_eval`), then `src.eval.compare_final`.
 
 ### Configs
 
@@ -209,7 +208,7 @@ configs/        agent configs (see above)
 knowledge/      retrieval passages and their sources
 cases/          the final 60-case set; labels kept in a separate file, read only by the scorer
 results/        final comparison table and energy-vs-F1 plot
-runs/final_*/   final runs: scored results, run metadata, one example investigation (B013)
+runs/           one example investigation (B013, qwen3.5:9b, efficient config)
 artifacts/case_sets/  balanced50 and hard50: the case sets behind cases/final60.csv
 reports/        detector report, benign profile, development evaluation reports
 docs/           agent report (HTML), agent graph, requirements checklist, CLAUDE.md (project notes)
