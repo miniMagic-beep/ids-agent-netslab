@@ -11,7 +11,12 @@ artifacts/*
 !artifacts/case_sets/
 runs/*
 !runs/final_*/
-runs/final_*_r[0-9]*/
+# per-run folders: keep only the run metadata and one example investigation
+runs/final_*_r[0-9]*/*
+!runs/final_*_r[0-9]*/hardware.json
+!runs/final_*_r[0-9]*/resources.csv
+!runs/final_*_r[0-9]*/batch.csv
+!runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/
 *.joblib
 *.db
 # CodeCarbon output files (written into run folders)

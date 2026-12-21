@@ -168,12 +168,21 @@ python -m src.agent.draw_graph
 
 Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.jsonl`,
 `llm_calls.jsonl`, `conversation.json`, `assessment.json`, `validation.json` and `report.md`.
-One complete example is in [`examples/B013_qwen3.5-9b_efficient/`](examples/): start with its `report.md`.
+### Final run outputs in the repo
 
-The scored results of the six final runs are in `runs/final_*/` (`final_results.md` and `.csv`,
-the config used and the case list). `python -m src.eval.compare_final` rebuilds
-`results/final_comparison.md` from them without running any model. The per-investigation folders
-of those runs (about 50 MB) are not in the repo.
+`src.eval.final_eval` writes two folders per model, and the repo keeps the small parts of both:
+
+- `runs/final_<model>/`: the scored results (`final_results.md` and `.csv`), the config used and
+  the case list.
+- `runs/final_<model>_r1/`: the run itself. The repo keeps `hardware.json` (the GPU server and
+  local machine), `resources.csv` (latency, tokens and energy for each case) and `batch.csv`.
+  The per-investigation folders, about 50 MB in all, are left out, except one complete example:
+  [`runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/`](runs/final_eff_qwen3.5-9b_r1/B013-20261220-160920-25ba/).
+  That's case B013 (true class benign) run with qwen3.5:9b and the efficient config. The agent
+  answered benign with high confidence, and the validation passed. Start with its `report.md`.
+
+`python -m src.eval.compare_final` rebuilds `results/final_comparison.md` and
+`results/energy_vs_f1.png` from these files, without running any model.
 
 ### Configs
 
@@ -197,8 +206,7 @@ configs/        agent configs (see above)
 knowledge/      retrieval passages and their sources
 cases/          the final 60-case set; labels kept in a separate file, read only by the scorer
 results/        final comparison table and energy-vs-F1 plot
-runs/final_*/   scored results of the six final runs (per-investigation folders not included)
-examples/       one complete investigation folder (B013, qwen3.5:9b, efficient config)
+runs/final_*/   final runs: scored results, run metadata, one example investigation (B013)
 artifacts/case_sets/  balanced50 and hard50: the case sets behind cases/final60.csv
 reports/        detector report, benign profile, development evaluation reports
 docs/           agent report (HTML), agent graph, requirements checklist, CLAUDE.md (project notes)

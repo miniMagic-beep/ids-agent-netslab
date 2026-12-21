@@ -1,0 +1,100 @@
+{
+  "energy_url": "http://127.0.0.1:8900",
+  "gpu_server": {
+    "hostname": "04bfef710937",
+    "gpu_name": "NVIDIA A40",
+    "gpu_count": 1,
+    "gpu_index_measured": 0,
+    "driver_version": "595.112.07",
+    "cuda_version": "13.2",
+    "total_vram_MB": 46068.0,
+    "power_limit_W": 300.0,
+    "energy_counter_supported": true,
+    "cpu_model": "Intel(R) Xeon(R) Gold 6342 CPU @ 2.80GHz",
+    "cpu_count_logical": 96,
+    "cpu_count_physical": 48,
+    "total_ram_MB": 515597.953125,
+    "os": "Linux 6.8.0-149-generic",
+    "os_full": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "python_version": "3.12.3",
+    "ollama_version": "ollama version is 0.40.25",
+    "sample_interval_s": 0.1,
+    "recorded_at_utc": "2026-12-20T07:48:47.636+00:00"
+  },
+  "local": {
+    "cpu_model": "AMD EPYC 9575F 64-Core Processor",
+    "cpu_threads": 128,
+    "cpu_cores": 64,
+    "ram_total_GB": 503.2,
+    "os": "Linux-6.8.0-149-generic-x86_64-with-glibc2.39",
+    "python": "3.12.3",
+    "packages": {
+      "codecarbon": "3.3.3",
+      "psutil": "7.1.0",
+      "langchain-core": "1.9.4",
+      "langchain-ollama": "1.2.0",
+      "langgraph": "1.3.3",
+      "lightgbm": "4.7.0",
+      "shap": "0.54.1",
+      "scikit-learn": "1.10.0",
+      "numpy": "2.1.2",
+      "pandas": "3.1.2",
+      "pydantic": "2.14.4",
+      "rank_bm25": "0.2.2"
+    },
+    "llm_provider": "ollama",
+    "ollama_model_tag": "qwen3.5:9b",
+    "ollama_model": {
+      "name": "qwen3.5:9b",
+      "model": "qwen3.5:9b",
+      "modified_at": "2026-12-20T07:48:18.637753846Z",
+      "size": 6550825550,
+      "digest": "56671c2ab9385f9cfcb404638e32cd62d88e3501d44822208363c010179a3c90",
+      "details": {
+        "parent_model": "model.gguf",
+        "format": "gguf",
+        "family": "qwen35",
+        "families": [
+          "qwen35"
+        ],
+        "parameter_size": "9.0B",
+        "quantization_level": "Q4_K_M",
+        "context_length": 262144,
+        "embedding_length": 4096,
+        "runner": "llamacpp"
+      },
+      "capabilities": [
+        "completion",
+        "vision",
+        "tools",
+        "thinking"
+      ]
+    },
+    "codecarbon": {
+      "cpu_mode": "cpu_load",
+      "cpu_measured": false,
+      "detected_hardware": {
+        "ram_total_size": 503.1638946533203,
+        "cpu_count": 128,
+        "cpu_physical_count": 1,
+        "cpu_model": "AMD EPYC 9575F 64-Core Processor",
+        "gpu_count": 0,
+        "gpu_model": "",
+        "gpu_ids": null
+      },
+      "country_iso_code": "LKA"
+    }
+  },
+  "idle": {
+    "idle_W": 88.577,
+    "idle_W_min": 88.225,
+    "idle_W_max": 89.104,
+    "seconds": 60.0,
+    "n_samples": 595,
+    "mean_gpu_util": 0.0,
+    "vram_used_MB": 7640.2,
+    "gpu_name": "NVIDIA A40",
+    "measured_at_utc": "2026-12-20T08:10:43.658+00:00"
+  },
+  "idle_W": 88.577
+}
