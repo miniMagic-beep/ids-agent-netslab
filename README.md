@@ -114,8 +114,9 @@ python -m src.prep.benign_profile      # benign profile used by inspect_traffic
 python -m src.prep.attack_signals
 ```
 
-`cases/final60.csv`, the final 60-case set, is already in the repo (`src/eval/make_final_cases.py`
-made it, seed 42).
+Already in the repo, so you don't need to rebuild them: `cases/final60.csv`, the final 60-case set
+(made by `src/eval/make_final_cases.py`, seed 42), and `artifacts/case_sets/balanced50/` and
+`hard50/`, the two sets it draws from, with the saved detector outputs used for the baselines.
 
 You also need a local [Ollama](https://ollama.com) server (default `http://127.0.0.1:11434`)
 with the model from the config pulled, e.g. `ollama pull qwen3.5:9b`.
@@ -167,6 +168,12 @@ python -m src.agent.draw_graph
 
 Each investigation writes `runs/<batch>/<investigation-id>/`, containing `trace.jsonl`,
 `llm_calls.jsonl`, `conversation.json`, `assessment.json`, `validation.json` and `report.md`.
+One complete example is in [`examples/B013_qwen3.5-9b_efficient/`](examples/): start with its `report.md`.
+
+The scored results of the six final runs are in `runs/final_*/` (`final_results.md` and `.csv`,
+the config used and the case list). `python -m src.eval.compare_final` rebuilds
+`results/final_comparison.md` from them without running any model. The per-investigation folders
+of those runs (about 50 MB) are not in the repo.
 
 ### Configs
 
@@ -190,6 +197,9 @@ configs/        agent configs (see above)
 knowledge/      retrieval passages and their sources
 cases/          the final 60-case set; labels kept in a separate file, read only by the scorer
 results/        final comparison table and energy-vs-F1 plot
+runs/final_*/   scored results of the six final runs (per-investigation folders not included)
+examples/       one complete investigation folder (B013, qwen3.5:9b, efficient config)
+artifacts/case_sets/  balanced50 and hard50: the case sets behind cases/final60.csv
 reports/        detector report, benign profile, development evaluation reports
 docs/           agent report (HTML), agent graph, requirements checklist, CLAUDE.md (project notes)
 tests/          agent wiring tests (fake LLM) and tool tests

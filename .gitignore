@@ -6,8 +6,12 @@
 # data, model weights and run outputs (CLAUDE.md rule 8)
 ids/
 data/
-artifacts/
-runs/
+# artifacts/ and runs/ are ignored, except the small files needed to score and compare the final runs
+artifacts/*
+!artifacts/case_sets/
+runs/*
+!runs/final_*/
+runs/final_*_r[0-9]*/
 *.joblib
 *.db
 # CodeCarbon output files (written into run folders)

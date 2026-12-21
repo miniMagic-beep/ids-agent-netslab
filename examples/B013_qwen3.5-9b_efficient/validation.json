@@ -1,0 +1,20 @@
+{
+  "valid": true,
+  "issues": [],
+  "required_tools_ok": true,
+  "cited_ids": 4,
+  "resolved_ids": 4,
+  "tool_calls": 4,
+  "llm_calls": 4,
+  "rewrites": 0,
+  "tokens_in": 13331,
+  "tokens_out": 663,
+  "elapsed_s": 14.21,
+  "budget_exhausted": false,
+  "budget_exhausted_by": [],
+  "model": "qwen3.5:9b",
+  "prompt_file": "prompts/main_agent_system_compact.md",
+  "prompt_version": "v3-compact",
+  "prompt_sha256": "9f413553438f",
+  "note": "validator: numbers inside claims are not yet checked against the evidence"
+}
